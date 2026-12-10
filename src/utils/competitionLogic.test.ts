@@ -32,6 +32,7 @@ import {
   validatePromisedDeliveryBeforeDeadline,
 } from './competitionLogic.ts';
 import { buildIdCardLayoutSpec } from './idCardCanvas.ts';
+import { parsePath } from '../hooks/useRouter.ts';
 import type {
   CompetitionForm,
   CompetitionPost,
@@ -542,6 +543,24 @@ test('resolveActiveBrandSetting returns database WebP logo or bundled WebP fallb
     },
   ]);
   assert.ok(dbStored.logoUrl.startsWith('data:image/webp;base64,'));
+});
+
+test('parsePath resolves public competition form, one-time ID invite, and student portal links cleanly', () => {
+  assert.deepEqual(parsePath('/apply/sujatha-registration'), {
+    view: 'public-form',
+    slug: 'sujatha-registration',
+  });
+  assert.deepEqual(parsePath('/apply/sujatha-registration/'), {
+    view: 'public-form',
+    slug: 'sujatha-registration',
+  });
+  assert.deepEqual(parsePath('/register-id/d29f40436de3'), {
+    view: 'public-id-register',
+    token: 'd29f40436de3',
+  });
+  assert.deepEqual(parsePath('/student?id=NCSCIENC2027'), {
+    view: 'student-dashboard',
+  });
 });
 
 

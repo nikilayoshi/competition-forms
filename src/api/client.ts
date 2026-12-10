@@ -11,7 +11,11 @@ import type {
 } from '../types.ts';
 import { firestoreDirectApi } from './firestoreFallback.ts';
 
-let useDirectFirestore = false;
+const STATIC_HOST_RE =
+  /\.(vercel\.app|web\.app|firebaseapp\.com|netlify\.app|pages\.dev|github\.io)$/i;
+
+let useDirectFirestore =
+  typeof window !== 'undefined' && STATIC_HOST_RE.test(window.location.hostname);
 
 async function withFirestoreFallback<T>(
   url: string,

@@ -456,9 +456,11 @@ async function startServer() {
   });
 
   app.get('/api/public/id-invites/:token', async (req, res) => {
-    const token = (req.params.token || '').trim();
+    const token = (req.params.token || '').trim().toLowerCase();
     const db = await loadDatabase();
-    const invite = db.idInviteLinks.find((inv) => inv.token === token);
+    const invite = db.idInviteLinks.find(
+      (inv) => inv.token.trim().toLowerCase() === token
+    );
     if (!invite) {
       res.status(404).json({ error: 'Student ID registration link not found.' });
       return;
@@ -479,7 +481,7 @@ async function startServer() {
   });
 
   app.post('/api/public/id-invites/:token/submit', async (req, res) => {
-    const token = (req.params.token || '').trim();
+    const token = (req.params.token || '').trim().toLowerCase();
     if (!token) {
       res.status(400).json({ error: 'Invalid registration token.' });
       return;
@@ -492,7 +494,9 @@ async function startServer() {
     submittingInviteTokens.add(token);
     try {
       const db = await loadDatabase();
-      const invite = db.idInviteLinks.find((inv) => inv.token === token);
+      const invite = db.idInviteLinks.find(
+        (inv) => inv.token.trim().toLowerCase() === token
+      );
       if (!invite) {
         res.status(404).json({ error: 'Student ID registration link not found.' });
         return;
@@ -942,9 +946,9 @@ async function startServer() {
 
   // Public Student Form Endpoints
   app.get('/api/public/forms/:slug', async (req, res) => {
-    const { slug } = req.params;
+    const slug = (req.params.slug || '').trim().toLowerCase();
     const db = await loadDatabase();
-    const form = db.forms.find((f) => f.slug === slug);
+    const form = db.forms.find((f) => f.slug.trim().toLowerCase() === slug);
     if (!form) {
       res.status(404).json({ error: 'Registration form not found.' });
       return;
@@ -972,7 +976,7 @@ async function startServer() {
   });
 
   app.post('/api/public/forms/:slug/submit', async (req, res) => {
-    const { slug } = req.params;
+    const slug = (req.params.slug || '').trim().toLowerCase();
     const {
       studentCode,
       name,
@@ -986,7 +990,7 @@ async function startServer() {
     } = req.body ?? {};
 
     const db = await loadDatabase();
-    const form = db.forms.find((f) => f.slug === slug);
+    const form = db.forms.find((f) => f.slug.trim().toLowerCase() === slug);
     if (!form) {
       res.status(404).json({ error: 'Registration form not found.' });
       return;

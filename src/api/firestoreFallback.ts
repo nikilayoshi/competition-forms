@@ -369,8 +369,11 @@ export const firestoreDirectApi = {
   },
 
   async getPublicIdInvite(token: string) {
+    const normalizedToken = token.trim().toLowerCase();
     const db = await fetchFirestoreDatabase();
-    const invite = db.idInviteLinks.find((inv) => inv.token === token.trim());
+    const invite = db.idInviteLinks.find(
+      (inv) => inv.token.trim().toLowerCase() === normalizedToken
+    );
     if (!invite) throw new Error('Student ID registration link not found.');
     if (!canUseIdInviteLink(invite)) {
       return { status: 'used' as const, usedAt: invite.usedAt };
@@ -393,8 +396,11 @@ export const firestoreDirectApi = {
       email: string;
     }
   ) {
+    const normalizedToken = token.trim().toLowerCase();
     const db = await fetchFirestoreDatabase();
-    const invite = db.idInviteLinks.find((inv) => inv.token === token.trim());
+    const invite = db.idInviteLinks.find(
+      (inv) => inv.token.trim().toLowerCase() === normalizedToken
+    );
     if (!invite) throw new Error('Student ID registration link not found.');
     if (!canUseIdInviteLink(invite)) {
       throw new Error(
@@ -744,8 +750,9 @@ export const firestoreDirectApi = {
   },
 
   async getPublicForm(slug: string) {
+    const normalizedSlug = slug.trim().toLowerCase();
     const db = await fetchFirestoreDatabase();
-    const form = db.forms.find((f) => f.slug === slug);
+    const form = db.forms.find((f) => f.slug.trim().toLowerCase() === normalizedSlug);
     if (!form) throw new Error('Registration form not found.');
     const folder = db.folders.find((f) => f.id === form.folderId);
     if (!folder) throw new Error('Competition folder no longer exists.');
@@ -779,8 +786,9 @@ export const firestoreDirectApi = {
       groupMembers?: GroupMember[];
     }
   ) {
+    const normalizedSlug = slug.trim().toLowerCase();
     const db = await fetchFirestoreDatabase();
-    const form = db.forms.find((f) => f.slug === slug);
+    const form = db.forms.find((f) => f.slug.trim().toLowerCase() === normalizedSlug);
     if (!form) throw new Error('Registration form not found.');
     if (!form.isActive) {
       throw new Error('This registration form is currently closed.');
