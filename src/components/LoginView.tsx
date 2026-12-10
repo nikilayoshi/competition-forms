@@ -9,11 +9,12 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { api } from '../api/client.ts';
-import type { HomeSlide, StudentProfile } from '../types.ts';
+import type { BrandSetting, HomeSlide, StudentProfile } from '../types.ts';
 import {
+  DEFAULT_BRAND_LOGO_URL,
   getOrderedActiveHomeSlides,
   HOME_SLIDE_INTERVAL_MS,
-  NALANDA_SOCIETY_INFO,
+  resolveActiveBrandSetting,
   validateAdminAccessId,
 } from '../utils/competitionLogic.ts';
 
@@ -21,6 +22,7 @@ interface LoginViewProps {
   hasAdminSession?: boolean;
   studentProfiles: StudentProfile[];
   homeSlides: HomeSlide[];
+  brandSettings?: BrandSetting[];
   onStudentLogin: (profile: StudentProfile) => void;
   onAdminLogin: (adminId: string, adminName: string) => void;
   onBackToAdmin?: () => void;
@@ -30,6 +32,7 @@ export function LoginView({
   hasAdminSession = false,
   studentProfiles,
   homeSlides,
+  brandSettings,
   onStudentLogin,
   onAdminLogin,
   onBackToAdmin,
@@ -44,9 +47,27 @@ export function LoginView({
     [homeSlides]
   );
 
+  const brand = useMemo(
+    () => resolveActiveBrandSetting(brandSettings),
+    [brandSettings]
+  );
+
   const [activeIndex, setActiveIndex] = useState(0);
   const [failedUrls, setFailedUrls] = useState<Record<string, boolean>>({});
-  const [crestFailed, setCrestFailed] = useState(false);
+  const [logoSrc, setLogoSrc] = useState(brand.logoUrl || DEFAULT_BRAND_LOGO_URL);
+
+  useEffect(() => {
+    setLogoSrc(brand.logoUrl || DEFAULT_BRAND_LOGO_URL);
+  }, [brand.logoUrl]);
+
+  // Preload all slideshow images so 2-second dissolves never stall
+  useEffect(() => {
+    slides.forEach((slide) => {
+      if (!slide.imageUrl) return;
+      const img = new Image();
+      img.src = slide.imageUrl;
+    });
+  }, [slides]);
 
   useEffect(() => {
     if (activeIndex >= slides.length) {
@@ -54,21 +75,15 @@ export function LoginView({
     }
   }, [slides.length, activeIndex]);
 
+  // Reliably auto-advance background slide every 2 seconds
   useEffect(() => {
     if (slides.length <= 1) return;
-    if (
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    ) {
-      return;
-    }
-
-    const timer = window.setTimeout(() => {
+    const interval = window.setInterval(() => {
       setActiveIndex((prev) => (prev + 1) % slides.length);
     }, HOME_SLIDE_INTERVAL_MS);
 
-    return () => window.clearTimeout(timer);
-  }, [slides.length, activeIndex]);
+    return () => window.clearInterval(interval);
+  }, [slides.length]);
 
   const markImageFailed = (slideId: string) => {
     setFailedUrls((prev) => ({ ...prev, [slideId]: true }));
@@ -114,7 +129,7 @@ export function LoginView({
 
   return (
     <div className="relative flex min-h-[100dvh] w-full flex-col overflow-x-hidden bg-[#0D0305] text-white">
-      {/* Unified Fullscreen Background Slideshow (Desktop, Tablet & Mobile — auto-cycles every 2s) */}
+      {/* Unified Fullscreen Background Slideshow (auto-cycles every 2s across desktop & mobile) */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 overflow-hidden"
@@ -125,8 +140,9 @@ export function LoginView({
           return (
             <div
               key={slide.id}
-              className={`absolute inset-0 transition-opacity duration-700 ease-out ${
-                isCurrent ? 'opacity-100' : 'opacity-0'
+              data-slide-active={isCurrent ? 'true' : 'false'}
+              className={`absolute inset-0 transition-opacity duration-500 ease-in-out ${
+                isCurrent ? 'z-[1] opacity-100' : 'z-0 opacity-0'
               }`}
             >
               {!isBroken ? (
@@ -134,11 +150,12 @@ export function LoginView({
                   src={slide.imageUrl}
                   alt={slide.title}
                   referrerPolicy="no-referrer"
+                  loading="eager"
                   fetchPriority={idx === 0 ? 'high' : 'auto'}
-                  decoding="async"
+                  decoding="sync"
                   onError={() => markImageFailed(slide.id)}
-                  className={`h-full w-full object-cover object-center transition-transform duration-[2200ms] ease-linear ${
-                    isCurrent ? 'scale-[1.05]' : 'scale-100'
+                  className={`h-full w-full object-cover object-center transition-transform duration-[5000ms] ease-linear ${
+                    isCurrent ? 'scale-[1.04]' : 'scale-100'
                   }`}
                 />
               ) : (
@@ -148,29 +165,31 @@ export function LoginView({
           );
         })}
 
-        {/* Balanced Cinema Gradient Scrim — preserves crisp typography while keeping campus vibrancy behind glass */}
-        <div className="absolute inset-0 bg-gradient-to-b from-[#090204]/70 via-[#090204]/38 to-[#090204]/85 lg:bg-gradient-to-r lg:from-[#090204]/82 lg:via-[#090204]/38 lg:to-[#090204]/62" />
+        {/* Light Cinema Scrim — lets the 2-second campus transition shine clearly behind the glass card */}
+        <div className="absolute inset-0 z-[2] bg-gradient-to-b from-[#090204]/60 via-[#090204]/28 to-[#090204]/65" />
       </div>
 
       {/* Foreground Content Layer */}
-      <div className="relative z-10 mx-auto flex w-full max-w-[1380px] flex-1 flex-col justify-between px-4 py-5 sm:px-8 sm:py-7">
-        {/* Top Brand Bar */}
+      <div className="relative z-10 mx-auto flex w-full max-w-[1380px] flex-1 flex-col px-4 py-5 sm:px-8 sm:py-7">
+        {/* Clean Top Brand Bar with NCSS WebP Logo stored in Database */}
         <header className="flex items-center justify-between gap-3">
           <a href="/" className="flex items-center gap-3 min-w-0">
-            {!crestFailed && (
-              <img
-                src="/assets/school-100-logo.png"
-                alt="Nalanda College Colombo Crest"
-                onError={() => setCrestFailed(true)}
-                className="h-10 w-10 shrink-0 rounded-xl border border-white/25 bg-white/10 object-cover shadow-md backdrop-blur-md"
-              />
-            )}
+            <img
+              src={logoSrc}
+              alt="Nalanda College Science Society Logo"
+              onError={() => {
+                if (logoSrc !== DEFAULT_BRAND_LOGO_URL) {
+                  setLogoSrc(DEFAULT_BRAND_LOGO_URL);
+                }
+              }}
+              className="h-11 w-11 shrink-0 rounded-xl border border-white/40 bg-white/95 p-1 object-contain shadow-md backdrop-blur-md"
+            />
             <div className="min-w-0">
-              <div className="font-display truncate text-sm font-bold tracking-tight text-white sm:text-base">
-                {NALANDA_SOCIETY_INFO.shortName}
+              <div className="font-display truncate text-sm font-bold tracking-tight text-white drop-shadow-sm sm:text-base">
+                {brand.societyName}
               </div>
-              <div className="truncate text-[11px] font-medium text-red-200/90">
-                {NALANDA_SOCIETY_INFO.location} · Est. {NALANDA_SOCIETY_INFO.founded}
+              <div className="truncate text-[11px] font-medium text-red-100/90 drop-shadow-sm">
+                {brand.locationText}
               </div>
             </div>
           </a>
@@ -188,176 +207,96 @@ export function LoginView({
           )}
         </header>
 
-        {/* Main Split Layout (Desktop Editorial Info + Mobile/Desktop Glass Login Overlay) */}
-        <main className="my-auto py-5 sm:py-8">
-          <div className="grid w-full grid-cols-1 items-center gap-6 lg:grid-cols-12 lg:gap-10">
-            {/* Left Institutional Identity & Heritage Column */}
-            <div className="space-y-4 lg:col-span-7 lg:space-y-6">
-              <div className="space-y-2.5 text-center sm:text-left">
-                <p className="text-[11px] font-semibold tracking-[0.14em] text-red-200 uppercase sm:text-xs">
-                  {NALANDA_SOCIETY_INFO.collegeName} · Founded {NALANDA_SOCIETY_INFO.founded}
+        {/* Centered Frosted Glassmorphic Sign-In Card (Desktop & Mobile) */}
+        <main className="flex flex-1 items-center justify-center py-6">
+          <section
+            aria-label="Portal Sign In"
+            className="w-full max-w-[430px] rounded-[28px] border border-white/30 bg-[#140408]/45 p-6 shadow-[0_24px_80px_rgba(0,0,0,0.62)] ring-1 ring-inset ring-white/15 backdrop-blur-2xl sm:p-7"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-semibold tracking-wide text-red-200 uppercase">
+                  NCSS · Portal Access
                 </p>
-                <h1 className="font-display text-2xl font-extrabold tracking-tight text-white [text-wrap:balance] drop-shadow-sm sm:text-4xl lg:text-5xl">
-                  {NALANDA_SOCIETY_INFO.societyName}
+                <h1 className="font-display mt-0.5 text-2xl font-bold tracking-tight text-white">
+                  Portal Sign In
                 </h1>
-                <p className="font-display text-sm font-semibold text-red-100/95 sm:text-lg lg:text-xl">
-                  {NALANDA_SOCIETY_INFO.systemTitle}
-                </p>
-                <p className="mx-auto max-w-xl text-xs leading-relaxed text-white/85 sm:mx-0 sm:text-sm lg:text-base">
-                  {NALANDA_SOCIETY_INFO.overview}
-                </p>
               </div>
-
-              {/* Clean Architectural Hairline Heritage Facts (Desktop / Tablet) */}
-              <div className="hidden grid-cols-3 gap-6 border-t border-white/20 pt-5 sm:grid">
-                <div>
-                  <div className="text-[11px] font-semibold tracking-wider text-red-200 uppercase">
-                    College Motto
-                  </div>
-                  <div className="mt-1 font-display text-sm font-bold text-white">
-                    {NALANDA_SOCIETY_INFO.mottoPali}
-                  </div>
-                  <div className="mt-0.5 text-xs text-white/75">
-                    {NALANDA_SOCIETY_INFO.mottoEnglish}
-                  </div>
-                </div>
-
-                <div>
-                  <div className="text-[11px] font-semibold tracking-wider text-red-200 uppercase">
-                    Science &amp; Competitions
-                  </div>
-                  <div className="mt-1 font-display text-sm font-bold text-white">
-                    STEM, Robotics &amp; NSF SRPC
-                  </div>
-                  <div className="mt-0.5 text-xs text-white/75">
-                    All-Island Olympiads &amp; Symposia
-                  </div>
-                </div>
-
-                <div>
-                  <div className="text-[11px] font-semibold tracking-wider text-red-200 uppercase">
-                    Campus &amp; Portal
-                  </div>
-                  <div className="mt-1 font-display text-sm font-bold text-white">
-                    {NALANDA_SOCIETY_INFO.addressShort}
-                  </div>
-                  <div className="mt-0.5 text-xs text-white/75">
-                    {NALANDA_SOCIETY_INFO.officialWebsite}
-                  </div>
-                </div>
-              </div>
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/25 bg-white/12 text-white backdrop-blur-md">
+                <ShieldCheck className="h-5 w-5" />
+              </span>
             </div>
 
-            {/* Right / Mobile-Centered Frosted Glassmorphic Sign-In Card */}
-            <div className="mx-auto w-full max-w-[430px] lg:col-span-5 lg:mr-0 lg:ml-auto lg:max-w-[440px]">
-              <section
-                aria-label="Portal Sign In"
-                className="w-full rounded-[28px] border border-white/30 bg-[#140408]/45 p-6 shadow-[0_24px_80px_rgba(0,0,0,0.62)] ring-1 ring-inset ring-white/15 backdrop-blur-2xl sm:p-7"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-[11px] font-semibold tracking-wide text-red-200 uppercase">
-                      NCSS · Portal Access
-                    </p>
-                    <h2 className="font-display mt-0.5 text-2xl font-bold tracking-tight text-white">
-                      Portal Sign In
-                    </h2>
-                  </div>
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/25 bg-white/12 text-white backdrop-blur-md">
-                    <ShieldCheck className="h-5 w-5" />
-                  </span>
+            <p className="mt-2.5 text-xs leading-relaxed text-white/85">
+              Enter your Student ID (
+              <span className="font-mono-tabular font-semibold text-white">
+                NCSCIENC...
+              </span>
+              ) or Coordinator Access ID to continue.
+            </p>
+
+            <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+              {error && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-2xl border border-red-300/40 bg-red-950/75 px-3.5 py-2.5 text-xs font-medium text-red-100 backdrop-blur-md"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-300" />
+                  <span>{error}</span>
                 </div>
+              )}
 
-                <p className="mt-2.5 text-xs leading-relaxed text-white/85">
-                  Enter your Student ID (
-                  <span className="font-mono-tabular font-semibold text-white">
-                    NCSCIENC...
+              <div>
+                <label
+                  htmlFor="unified-portal-id"
+                  className="mb-1.5 block text-xs font-semibold text-white/95"
+                >
+                  Student ID or Access ID
+                </label>
+                <div className="relative">
+                  <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-white/70">
+                    <KeyRound className="h-4 w-4" />
                   </span>
-                  ) or Coordinator Access ID to continue.
-                </p>
-
-                <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-                  {error && (
-                    <div
-                      role="alert"
-                      className="flex items-start gap-2 rounded-2xl border border-red-300/40 bg-red-950/75 px-3.5 py-2.5 text-xs font-medium text-red-100 backdrop-blur-md"
-                    >
-                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-300" />
-                      <span>{error}</span>
-                    </div>
-                  )}
-
-                  <div>
-                    <label
-                      htmlFor="unified-portal-id"
-                      className="mb-1.5 block text-xs font-semibold text-white/95"
-                    >
-                      Student ID or Access ID
-                    </label>
-                    <div className="relative">
-                      <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-white/70">
-                        <KeyRound className="h-4 w-4" />
-                      </span>
-                      <input
-                        id="unified-portal-id"
-                        type={hideInput ? 'password' : 'text'}
-                        required
-                        autoComplete="off"
-                        autoCapitalize="characters"
-                        value={accessInput}
-                        onChange={(e) => {
-                          setAccessInput(e.target.value);
-                          if (error) setError('');
-                        }}
-                        placeholder="Enter ID (e.g. NCSCIENC2008)"
-                        className="min-h-[48px] w-full rounded-2xl border border-white/30 bg-white/14 py-3 pr-11 pl-10 font-mono-tabular text-sm font-semibold text-white placeholder:font-sans placeholder:font-normal placeholder:text-white/60 outline-none backdrop-blur-md transition-colors focus:border-white focus:bg-white/20"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setHideInput((v) => !v)}
-                        aria-label={hideInput ? 'Show ID' : 'Hide ID'}
-                        className="absolute top-1/2 right-2.5 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-xl text-white/75 transition-colors hover:bg-white/15 hover:text-white"
-                      >
-                        {hideInput ? (
-                          <Eye className="h-4 w-4" />
-                        ) : (
-                          <EyeOff className="h-4 w-4" />
-                        )}
-                      </button>
-                    </div>
-                  </div>
-
+                  <input
+                    id="unified-portal-id"
+                    type={hideInput ? 'password' : 'text'}
+                    required
+                    autoComplete="off"
+                    autoCapitalize="characters"
+                    value={accessInput}
+                    onChange={(e) => {
+                      setAccessInput(e.target.value);
+                      if (error) setError('');
+                    }}
+                    placeholder="Enter ID (e.g. NCSCIENC2008)"
+                    className="min-h-[48px] w-full rounded-2xl border border-white/30 bg-white/14 py-3 pr-11 pl-10 font-mono-tabular text-sm font-semibold text-white placeholder:font-sans placeholder:font-normal placeholder:text-white/60 outline-none backdrop-blur-md transition-colors focus:border-white focus:bg-white/20"
+                  />
                   <button
-                    type="submit"
-                    disabled={loading}
-                    className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-white px-5 py-3 text-sm font-bold text-[#6E0D18] shadow-lg transition-all hover:bg-red-50 active:scale-[0.99] disabled:opacity-60 whitespace-nowrap"
+                    type="button"
+                    onClick={() => setHideInput((v) => !v)}
+                    aria-label={hideInput ? 'Show ID' : 'Hide ID'}
+                    className="absolute top-1/2 right-2.5 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-xl text-white/75 transition-colors hover:bg-white/15 hover:text-white"
                   >
-                    {loading ? 'Verifying ID...' : 'Continue to Portal'}
-                    <ArrowRight className="h-4 w-4" />
+                    {hideInput ? (
+                      <Eye className="h-4 w-4" />
+                    ) : (
+                      <EyeOff className="h-4 w-4" />
+                    )}
                   </button>
-                </form>
-
-                {/* Compact Mobile Motto Strip inside Frosted Card */}
-                <div className="mt-4 flex items-center justify-between border-t border-white/20 pt-3 text-[11px] text-white/80 sm:hidden">
-                  <span className="font-semibold text-red-100">
-                    {NALANDA_SOCIETY_INFO.mottoPali}
-                  </span>
-                  <span>{NALANDA_SOCIETY_INFO.addressShort}</span>
                 </div>
-              </section>
-            </div>
-          </div>
-        </main>
+              </div>
 
-        {/* Clean Institutional Footer */}
-        <footer className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/75">
-          <span>
-            {NALANDA_SOCIETY_INFO.societyName} · {NALANDA_SOCIETY_INFO.systemTitle}
-          </span>
-          <span>
-            {NALANDA_SOCIETY_INFO.mottoEnglish} · {NALANDA_SOCIETY_INFO.email}
-          </span>
-        </footer>
+              <button
+                type="submit"
+                disabled={loading}
+                className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-white px-5 py-3 text-sm font-bold text-[#6E0D18] shadow-lg transition-all hover:bg-red-50 active:scale-[0.99] disabled:opacity-60 whitespace-nowrap"
+              >
+                {loading ? 'Verifying ID...' : 'Continue to Portal'}
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </form>
+          </section>
+        </main>
       </div>
     </div>
   );

@@ -20,6 +20,7 @@ import { validatePromisedDeliveryBeforeDeadline } from '../utils/competitionLogi
 
 interface PublicFormViewProps {
   slug: string;
+  embedded?: boolean;
   onNavigateDashboard: () => void;
   onSubmissionSuccess: () => Promise<void>;
 }
@@ -77,6 +78,7 @@ function formatDateOnly(iso: string | null): string {
 
 export function PublicFormView({
   slug,
+  embedded = false,
   onNavigateDashboard,
   onSubmissionSuccess,
 }: PublicFormViewProps) {
@@ -302,28 +304,36 @@ export function PublicFormView({
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F7FA] px-4 py-8 text-slate-900 sm:py-12 dark:bg-[#0B0D12] dark:text-slate-100">
-      <div className="mx-auto max-w-2xl space-y-5">
-        {/* Top Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#111318] text-[#C3F44D] dark:bg-white dark:text-slate-950">
-              <Trophy className="h-4 w-4" />
-            </span>
-            <span className="font-display text-base font-bold text-slate-900 dark:text-white">
-              NexusComp Registration
-            </span>
-          </div>
+    <div
+      className={
+        embedded
+          ? 'text-slate-900 dark:text-slate-100'
+          : 'min-h-screen bg-[#F4F7FA] px-4 py-8 text-slate-900 sm:py-12 dark:bg-[#0B0D12] dark:text-slate-100'
+      }
+    >
+      <div className={embedded ? 'space-y-4' : 'mx-auto max-w-2xl space-y-5'}>
+        {/* Top Bar (Standalone only) */}
+        {!embedded && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#111318] text-[#C3F44D] dark:bg-white dark:text-slate-950">
+                <Trophy className="h-4 w-4" />
+              </span>
+              <span className="font-display text-base font-bold text-slate-900 dark:text-white">
+                NexusComp Registration
+              </span>
+            </div>
 
-          <button
-            type="button"
-            onClick={onNavigateDashboard}
-            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-[#14171F] dark:text-slate-300"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back to Portal
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={onNavigateDashboard}
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-[#14171F] dark:text-slate-300"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Portal
+            </button>
+          </div>
+        )}
 
         {loading ? (
           <div className="rounded-3xl border border-slate-200 bg-white p-10 text-center dark:border-slate-800 dark:bg-[#14171F]">

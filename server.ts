@@ -14,6 +14,7 @@ import {
   getDescendantFolderIds,
   getFolderCategoryPath,
   hasDuplicateStudentSubmission,
+  sanitizeCompetitionFormLink,
   sanitizeExternalUrl,
   sanitizeGroupMembers,
   slugifyFormTitle,
@@ -573,8 +574,17 @@ async function startServer() {
 
   // New Competitions Posts ("Available Competitions" for Students)
   app.post('/api/competition-posts', async (req, res) => {
-    const { title, category, description, imageUrl, rulesUrl, startDate, deadline, isActive } =
-      req.body ?? {};
+    const {
+      title,
+      category,
+      description,
+      imageUrl,
+      rulesUrl,
+      registrationFormUrl,
+      startDate,
+      deadline,
+      isActive,
+    } = req.body ?? {};
     const cleanTitle = typeof title === 'string' ? title.trim() : '';
     const cleanCategory = typeof category === 'string' ? category.trim() : '';
     const cleanDesc = typeof description === 'string' ? description.trim() : '';
@@ -593,6 +603,19 @@ async function startServer() {
       return;
     }
 
+    const cleanFormUrl =
+      typeof registrationFormUrl === 'string' && registrationFormUrl.trim()
+        ? sanitizeCompetitionFormLink(registrationFormUrl)
+        : '';
+    if (
+      typeof registrationFormUrl === 'string' &&
+      registrationFormUrl.trim() &&
+      !cleanFormUrl
+    ) {
+      res.status(400).json({ error: 'Please enter a valid Competition Form link.' });
+      return;
+    }
+
     const imgCheck = validateImagePayload(imageUrl);
     if (!imgCheck.valid) {
       res.status(400).json({ error: imgCheck.error });
@@ -607,6 +630,7 @@ async function startServer() {
       description: cleanDesc.slice(0, 1000),
       imageUrl: imgCheck.value,
       rulesUrl: cleanRulesUrl,
+      registrationFormUrl: cleanFormUrl,
       startDate:
         typeof startDate === 'string' && startDate.trim() ? startDate.trim() : null,
       deadline:
@@ -624,8 +648,17 @@ async function startServer() {
 
   app.patch('/api/competition-posts/:id', async (req, res) => {
     const { id } = req.params;
-    const { title, category, description, imageUrl, rulesUrl, startDate, deadline, isActive } =
-      req.body ?? {};
+    const {
+      title,
+      category,
+      description,
+      imageUrl,
+      rulesUrl,
+      registrationFormUrl,
+      startDate,
+      deadline,
+      isActive,
+    } = req.body ?? {};
     const db = await loadDatabase();
     const post = db.competitionPosts.find((p) => p.id === id);
     if (!post) {
@@ -660,6 +693,21 @@ async function startServer() {
         return;
       }
       post.rulesUrl = cleanRules;
+    }
+    if (registrationFormUrl !== undefined) {
+      const cleanForm =
+        typeof registrationFormUrl === 'string' && registrationFormUrl.trim()
+          ? sanitizeCompetitionFormLink(registrationFormUrl)
+          : '';
+      if (
+        typeof registrationFormUrl === 'string' &&
+        registrationFormUrl.trim() &&
+        !cleanForm
+      ) {
+        res.status(400).json({ error: 'Please enter a valid Competition Form link.' });
+        return;
+      }
+      post.registrationFormUrl = cleanForm;
     }
     if (startDate !== undefined) {
       post.startDate =

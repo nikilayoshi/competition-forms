@@ -86,6 +86,7 @@ export interface CompetitionPost {
   description: string;
   imageUrl: string;
   rulesUrl: string;
+  registrationFormUrl?: string;
   startDate: string | null;
   deadline: string | null;
   isActive: boolean;
@@ -104,6 +105,14 @@ export interface HomeSlide {
   updatedAt: string;
 }
 
+export interface BrandSetting {
+  id: string;
+  logoUrl: string;
+  societyName: string;
+  locationText: string;
+  updatedAt: string;
+}
+
 export interface AppDatabase {
   folders: FolderNode[];
   students: StudentEntry[];
@@ -112,6 +121,7 @@ export interface AppDatabase {
   competitionPosts: CompetitionPost[];
   idInviteLinks: StudentIdInviteLink[];
   homeSlides: HomeSlide[];
+  brandSettings: BrandSetting[];
 }
 
 export type ReminderTier = 'overdue' | '1d' | '3d' | '7d' | '10d' | 'upcoming';

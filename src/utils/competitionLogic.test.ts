@@ -8,8 +8,10 @@ import {
   classifyReminderTier,
   COORDINATOR_CONTACTS,
   countStudentsRecursive,
+  DEFAULT_BRAND_LOGO_URL,
   DEFAULT_HOME_SLIDES,
   exportStudentDatabaseCsv,
+  extractInternalFormSlug,
   generateUniqueStudentCode,
   getDescendantFolderIds,
   getFolderBreadcrumbs,
@@ -21,6 +23,9 @@ import {
   hasDuplicateStudentSubmission,
   HOME_SLIDE_INTERVAL_MS,
   NALANDA_SOCIETY_INFO,
+  NCSS_INFORMATION,
+  resolveActiveBrandSetting,
+  sanitizeCompetitionFormLink,
   sanitizeExternalUrl,
   sanitizeGroupMembers,
   validateAdminAccessId,
@@ -492,12 +497,51 @@ test('buildIdCardLayoutSpec formats personal student ID card fields cleanly', ()
   assert.equal(spec.emailText, 'dg.edits65@gmail.com');
 });
 
-test('Nalanda College Science Society details and 2-second auto-slide interval are configured', () => {
-  assert.equal(HOME_SLIDE_INTERVAL_MS, 2000);
+test('Nalanda College Science Society details and 5-second auto-slide interval are configured', () => {
+  assert.equal(HOME_SLIDE_INTERVAL_MS, 5000);
   assert.equal(NALANDA_SOCIETY_INFO.founded, '1925');
   assert.ok(NALANDA_SOCIETY_INFO.societyName.includes('Nalanda College Science Society'));
   assert.ok(NALANDA_SOCIETY_INFO.location.includes('Colombo 10'));
   assert.ok(NALANDA_SOCIETY_INFO.mottoEnglish.includes('Character Illumines Wisdom'));
+  assert.equal(NCSS_INFORMATION.presidentName, 'Senuda Hansira');
+  assert.equal(NCSS_INFORMATION.presidentPhone, '0775903489');
+  assert.equal(NCSS_INFORMATION.ticName, 'Mrs. Thilini Thilakarathna');
+  assert.equal(NCSS_INFORMATION.ticPhone, '+94 76 453 0327');
+  assert.equal(NCSS_INFORMATION.compEmail, 'ncsciencesociety.1956@gmail.com');
+});
+
+test('sanitizeCompetitionFormLink and extractInternalFormSlug handle internal and external URLs safely', () => {
+  assert.equal(sanitizeCompetitionFormLink('/apply/robotics-2026'), '/apply/robotics-2026');
+  assert.equal(
+    sanitizeCompetitionFormLink('forms.gle/abc123'),
+    'https://forms.gle/abc123'
+  );
+  assert.equal(sanitizeCompetitionFormLink('javascript:alert(1)'), '');
+
+  const sampleForms: Pick<CompetitionForm, 'slug'>[] = [{ slug: 'robotics-2026' }];
+  assert.equal(extractInternalFormSlug('/apply/robotics-2026', sampleForms), 'robotics-2026');
+  assert.equal(
+    extractInternalFormSlug('https://ncss.web.app/apply/robotics-2026', sampleForms),
+    'robotics-2026'
+  );
+  assert.equal(extractInternalFormSlug('https://docs.google.com/forms/d/e/123', sampleForms), null);
+});
+
+test('resolveActiveBrandSetting returns database WebP logo or bundled WebP fallback', () => {
+  const fallback = resolveActiveBrandSetting([]);
+  assert.equal(fallback.logoUrl, DEFAULT_BRAND_LOGO_URL);
+  assert.ok(fallback.logoUrl.endsWith('.webp'));
+
+  const dbStored = resolveActiveBrandSetting([
+    {
+      id: 'brand',
+      logoUrl: 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4',
+      societyName: 'Nalanda College Science Society',
+      locationText: 'Siri Dhamma Mawatha, Colombo 10 · Est. 1925',
+      updatedAt: '2026-12-10T00:00:00Z',
+    },
+  ]);
+  assert.ok(dbStored.logoUrl.startsWith('data:image/webp;base64,'));
 });
 
 

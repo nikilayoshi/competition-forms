@@ -6,24 +6,29 @@ import {
   CheckCircle2,
   ExternalLink,
   Eye,
+  FileSpreadsheet,
   ImagePlus,
+  Link2,
   Megaphone,
   Pencil,
   Plus,
   Trash2,
   X,
 } from 'lucide-react';
-import type { CompetitionPost } from '../types.ts';
+import type { CompetitionForm, CompetitionPost } from '../types.ts';
+import { getFormShareUrl } from '../utils/competitionLogic.ts';
 import { Modal } from './Modal.tsx';
 
 interface NewCompetitionsViewProps {
   posts: CompetitionPost[];
+  forms: CompetitionForm[];
   onCreatePost: (payload: {
     title: string;
     category: string;
     description: string;
     imageUrl: string;
     rulesUrl: string;
+    registrationFormUrl?: string;
     startDate: string | null;
     deadline: string | null;
     isActive: boolean;
@@ -36,6 +41,7 @@ interface NewCompetitionsViewProps {
       description: string;
       imageUrl: string;
       rulesUrl: string;
+      registrationFormUrl: string;
       startDate: string | null;
       deadline: string | null;
       isActive: boolean;
@@ -146,6 +152,7 @@ async function convertImageFileToWebp(file: File): Promise<{
 
 export function NewCompetitionsView({
   posts,
+  forms,
   onCreatePost,
   onUpdatePost,
   onDeletePost,
@@ -160,6 +167,7 @@ export function NewCompetitionsView({
   const [webpMeta, setWebpMeta] = useState('');
   const [convertingImage, setConvertingImage] = useState(false);
   const [rulesUrl, setRulesUrl] = useState('');
+  const [registrationFormUrl, setRegistrationFormUrl] = useState('');
   const [startDate, setStartDate] = useState('');
   const [deadline, setDeadline] = useState('');
   const [isActive, setIsActive] = useState(true);
@@ -174,6 +182,7 @@ export function NewCompetitionsView({
     setImageUrl('');
     setWebpMeta('');
     setRulesUrl('');
+    setRegistrationFormUrl('');
     setStartDate('');
     setDeadline('');
     setIsActive(true);
@@ -193,6 +202,7 @@ export function NewCompetitionsView({
         : ''
     );
     setRulesUrl(post.rulesUrl);
+    setRegistrationFormUrl(post.registrationFormUrl || '');
     setStartDate(post.startDate ? post.startDate.slice(0, 10) : '');
     setDeadline(toDatetimeLocalValue(post.deadline));
     setIsActive(post.isActive);
@@ -249,6 +259,7 @@ export function NewCompetitionsView({
           description: description.trim(),
           imageUrl: imageUrl.trim(),
           rulesUrl: rulesUrl.trim(),
+          registrationFormUrl: registrationFormUrl.trim(),
           startDate: startDate.trim() || null,
           deadline: deadline.trim() || null,
           isActive,
@@ -260,6 +271,7 @@ export function NewCompetitionsView({
           description: description.trim(),
           imageUrl: imageUrl.trim(),
           rulesUrl: rulesUrl.trim(),
+          registrationFormUrl: registrationFormUrl.trim(),
           startDate: startDate.trim() || null,
           deadline: deadline.trim() || null,
           isActive,
@@ -393,21 +405,30 @@ export function NewCompetitionsView({
                   </div>
                 </div>
 
-                <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3.5 dark:border-slate-800">
-                  {post.rulesUrl ? (
-                    <a
-                      href={post.rulesUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
-                    >
-                      <BookOpen className="h-3.5 w-3.5" />
-                      Rules Link
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  ) : (
-                    <span className="text-xs text-slate-400">No rules link</span>
-                  )}
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3.5 dark:border-slate-800">
+                  <div className="flex flex-wrap items-center gap-3">
+                    {post.rulesUrl ? (
+                      <a
+                        href={post.rulesUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+                      >
+                        <BookOpen className="h-3.5 w-3.5" />
+                        Rules Link
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    ) : (
+                      <span className="text-xs text-slate-400">No rules link</span>
+                    )}
+
+                    {post.registrationFormUrl && (
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+                        <FileSpreadsheet className="h-3.5 w-3.5" />
+                        Form Attached
+                      </span>
+                    )}
+                  </div>
 
                   <div className="flex items-center gap-1">
                     <button
@@ -569,6 +590,52 @@ export function NewCompetitionsView({
               value={rulesUrl}
               onChange={(e) => setRulesUrl(e.target.value)}
               placeholder="https://example.com/competition-rules"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+            />
+          </div>
+
+          <div className="space-y-2 rounded-2xl border border-indigo-200/80 bg-indigo-50/40 p-3.5 dark:border-indigo-900/50 dark:bg-indigo-950/20">
+            <label
+              htmlFor="post-form-url"
+              className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200"
+            >
+              <Link2 className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+              Competition Registration Form Link (Optional)
+            </label>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Pick one of your competition forms or paste a form link. Students clicking Apply Now can open &amp; submit this form directly inside the portal or contact coordinators via WhatsApp.
+            </p>
+
+            {forms.length > 0 && (
+              <select
+                aria-label="Choose existing competition form"
+                value=""
+                onChange={(e) => {
+                  const selectedSlug = e.target.value;
+                  const matched = forms.find((f) => f.slug === selectedSlug);
+                  if (matched && typeof window !== 'undefined') {
+                    setRegistrationFormUrl(
+                      getFormShareUrl(window.location.origin, matched)
+                    );
+                  }
+                }}
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 outline-none focus:border-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+              >
+                <option value="">Quick-select a created competition form...</option>
+                {forms.map((f) => (
+                  <option key={f.id} value={f.slug}>
+                    {f.title} (/apply/{f.slug})
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <input
+              id="post-form-url"
+              type="text"
+              value={registrationFormUrl}
+              onChange={(e) => setRegistrationFormUrl(e.target.value)}
+              placeholder="Paste /apply/... link or external Google Form URL"
               className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
             />
           </div>

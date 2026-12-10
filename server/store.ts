@@ -7,13 +7,34 @@ import {
   upsertFirestoreDoc,
   type CollectionKey,
 } from '../src/lib/firebase.ts';
-import type { AppDatabase } from '../src/types.ts';
-import { DEFAULT_HOME_SLIDES } from '../src/utils/competitionLogic.ts';
+import type { AppDatabase, BrandSetting } from '../src/types.ts';
+import {
+  DEFAULT_BRAND_SETTING,
+  DEFAULT_HOME_SLIDES,
+} from '../src/utils/competitionLogic.ts';
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_PATH = path.join(DATA_DIR, 'db.json');
+const LOGO_WEBP_PATH = path.resolve(process.cwd(), 'public', 'assets', 'ncss-logo.webp');
 
 let homeSlidesSeeded = false;
+let brandLogoSeeded = false;
+
+function buildWebpBrandSetting(): BrandSetting {
+  try {
+    if (fs.existsSync(LOGO_WEBP_PATH)) {
+      const buf = fs.readFileSync(LOGO_WEBP_PATH);
+      return {
+        ...DEFAULT_BRAND_SETTING,
+        logoUrl: `data:image/webp;base64,${buf.toString('base64')}`,
+        updatedAt: new Date().toISOString(),
+      };
+    }
+  } catch {
+    // Fall back to static WebP URL
+  }
+  return { ...DEFAULT_BRAND_SETTING };
+}
 
 export function createEmptyDatabase(): AppDatabase {
   return {
@@ -24,6 +45,7 @@ export function createEmptyDatabase(): AppDatabase {
     competitionPosts: [],
     idInviteLinks: [],
     homeSlides: [...DEFAULT_HOME_SLIDES],
+    brandSettings: [buildWebpBrandSetting()],
   };
 }
 
@@ -57,6 +79,10 @@ function readLocalCache(): AppDatabase {
         Array.isArray(parsed.homeSlides) && parsed.homeSlides.length > 0
           ? parsed.homeSlides
           : [...DEFAULT_HOME_SLIDES],
+      brandSettings:
+        Array.isArray(parsed.brandSettings) && parsed.brandSettings.length > 0
+          ? parsed.brandSettings
+          : [buildWebpBrandSetting()],
     };
   } catch {
     return createEmptyDatabase();
@@ -86,6 +112,20 @@ export async function loadDatabase(): Promise<AppDatabase> {
     } else if (remote.homeSlides.length > 0) {
       homeSlidesSeeded = true;
     }
+
+    const existingBrand = remote.brandSettings.find((b) => b.id === 'brand');
+    if (
+      !brandLogoSeeded &&
+      (!existingBrand || !existingBrand.logoUrl?.startsWith('data:image/webp'))
+    ) {
+      brandLogoSeeded = true;
+      const seededBrand = buildWebpBrandSetting();
+      await upsertFirestoreDoc('brandSettings', seededBrand.id, { ...seededBrand });
+      remote.brandSettings = [seededBrand];
+    } else if (existingBrand) {
+      brandLogoSeeded = true;
+    }
+
     writeLocalCache(remote);
     return remote;
   } catch (err) {

@@ -37,6 +37,7 @@ export default function App() {
     competitionPosts: [],
     idInviteLinks: [],
     homeSlides: [],
+    brandSettings: [],
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -124,6 +125,7 @@ export default function App() {
         competitionPosts: partial.competitionPosts ?? prev.competitionPosts,
         idInviteLinks: partial.idInviteLinks ?? prev.idInviteLinks,
         homeSlides: partial.homeSlides ?? prev.homeSlides,
+        brandSettings: partial.brandSettings ?? prev.brandSettings,
       }));
     });
 
@@ -280,6 +282,7 @@ export default function App() {
           hasAdminSession={adminValidation.valid}
           studentProfiles={db.studentProfiles}
           homeSlides={db.homeSlides}
+          brandSettings={db.brandSettings}
           onStudentLogin={handleStudentLoginSuccess}
           onAdminLogin={(id) => {
             handleAdminLoginSuccess(id);
@@ -300,6 +303,7 @@ export default function App() {
         students={db.students}
         forms={db.forms}
         posts={db.competitionPosts}
+        onRefreshState={refreshState}
         onNavigate={navigate}
         onSelectPreviewStudent={(code) => {
           localStorage.setItem(STUDENT_SESSION_KEY, code);
@@ -317,6 +321,7 @@ export default function App() {
       <LoginView
         studentProfiles={db.studentProfiles}
         homeSlides={db.homeSlides}
+        brandSettings={db.brandSettings}
         onStudentLogin={handleStudentLoginSuccess}
         onAdminLogin={handleAdminLoginSuccess}
       />
@@ -439,6 +444,7 @@ export default function App() {
       ) : route.view === 'new-competitions' ? (
         <NewCompetitionsView
           posts={db.competitionPosts}
+          forms={db.forms}
           onCreatePost={async (payload) => {
             const created = await api.createCompetitionPost(payload);
             await refreshState();

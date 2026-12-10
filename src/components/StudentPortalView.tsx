@@ -9,15 +9,20 @@ import {
   CalendarDays,
   Download,
   ExternalLink,
+  FileSpreadsheet,
   Flame,
   GraduationCap,
   LayoutGrid,
   LogOut,
+  Mail,
   Menu,
   MessageCircle,
+  Phone,
   QrCode,
+  Shield,
   Sparkles,
   Trophy,
+  UserCheck,
   X,
 } from 'lucide-react';
 import type {
@@ -30,13 +35,16 @@ import type {
 } from '../types.ts';
 import {
   COORDINATOR_CONTACTS,
+  NCSS_INFORMATION,
   buildCoordinatorWhatsAppMessage,
   buildCoordinatorWhatsAppUrl,
+  extractInternalFormSlug,
   formatCountdownLabel,
   getStudentRegisteredCompetitions,
 } from '../utils/competitionLogic.ts';
 import { downloadStudentIdCard } from '../utils/idCardCanvas.ts';
 import { Modal } from './Modal.tsx';
+import { PublicFormView } from './PublicFormView.tsx';
 
 interface StudentPortalViewProps {
   activeView: 'student-dashboard' | 'student-competitions' | 'student-available';
@@ -47,6 +55,7 @@ interface StudentPortalViewProps {
   students: StudentEntry[];
   forms: CompetitionForm[];
   posts: CompetitionPost[];
+  onRefreshState: () => Promise<void>;
   onNavigate: (to: string) => void;
   onSelectPreviewStudent: (studentCode: string) => void;
   onBackToAdmin: () => void;
@@ -98,6 +107,7 @@ export function StudentPortalView({
   students,
   forms,
   posts,
+  onRefreshState,
   onNavigate,
   onSelectPreviewStudent,
   onBackToAdmin,
@@ -105,9 +115,20 @@ export function StudentPortalView({
 }: StudentPortalViewProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [applyModalPost, setApplyModalPost] = useState<CompetitionPost | null>(null);
+  const [applyMode, setApplyMode] = useState<'form' | 'whatsapp'>('form');
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [downloadingCard, setDownloadingCard] = useState(false);
+
+  const openApplyModal = (post: CompetitionPost) => {
+    setApplyModalPost(post);
+    setApplyMode(post.registrationFormUrl ? 'form' : 'whatsapp');
+  };
+
+  const embeddedSlug = useMemo(() => {
+    if (!applyModalPost?.registrationFormUrl) return null;
+    return extractInternalFormSlug(applyModalPost.registrationFormUrl, forms);
+  }, [applyModalPost, forms]);
 
   const nowMs = Date.now();
 
@@ -517,9 +538,152 @@ export function StudentPortalView({
                     </span>
                   </div>
                   <p className="mt-1.5 text-xs text-slate-500">
-                    Apply directly via WhatsApp coordinators
+                    Apply with embedded form or coordinator WhatsApp
                   </p>
                 </button>
+              </section>
+
+              {/* Student Profile & NCSS Information */}
+              <section
+                aria-label="Student profile and NCSS information"
+                className="grid grid-cols-1 gap-4 lg:grid-cols-2"
+              >
+                {/* Personal Student ID Card Summary */}
+                <div className="flex flex-col justify-between rounded-3xl border border-red-100 bg-white p-6">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold tracking-wide text-red-600 uppercase">
+                        Your Student Profile
+                      </span>
+                      <span className="font-mono-tabular rounded-full bg-red-50 px-3 py-1 text-xs font-extrabold text-red-700">
+                        {profile.studentCode}
+                      </span>
+                    </div>
+
+                    <h2 className="font-display mt-2 text-xl font-bold text-slate-900">
+                      {profile.name}
+                    </h2>
+                    <p className="text-xs font-medium text-slate-500">
+                      {profile.className} · Exam Year {profile.examYear}
+                    </p>
+
+                    <div className="mt-4 grid grid-cols-1 gap-2.5 rounded-2xl bg-red-50/50 p-3.5 text-xs sm:grid-cols-2">
+                      <div>
+                        <div className="text-[11px] font-medium text-slate-500">
+                          Phone Number
+                        </div>
+                        <div className="font-mono-tabular mt-0.5 font-semibold text-slate-900">
+                          {profile.phone}
+                        </div>
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-medium text-slate-500">
+                          Gmail Address
+                        </div>
+                        <div className="mt-0.5 truncate font-semibold text-slate-900">
+                          {profile.email}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-red-100 pt-3.5">
+                    <button
+                      type="button"
+                      onClick={() => setQrModalOpen(true)}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-red-700"
+                    >
+                      <QrCode className="h-3.5 w-3.5" />
+                      Open QR Pass &amp; Download ID
+                    </button>
+                  </div>
+                </div>
+
+                {/* NCSS Information Card */}
+                <div className="flex flex-col justify-between rounded-3xl border border-red-200/80 bg-gradient-to-br from-white to-red-50/60 p-6">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wide text-red-700 uppercase">
+                        <Shield className="h-3.5 w-3.5" />
+                        NCSS Information
+                      </span>
+                      <span className="text-[11px] font-semibold text-red-600">
+                        Nalanda College Science Society
+                      </span>
+                    </div>
+
+                    <h2 className="font-display mt-2 text-xl font-bold text-slate-900">
+                      Official Society Contacts
+                    </h2>
+
+                    <div className="mt-4 space-y-2.5 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-red-100 bg-white px-3.5 py-2.5">
+                        <div className="flex items-center gap-2.5">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600">
+                            <UserCheck className="h-4 w-4" />
+                          </span>
+                          <div>
+                            <div className="text-[11px] font-medium text-slate-500">
+                              President&apos;s Name
+                            </div>
+                            <div className="font-display text-sm font-bold text-slate-900">
+                              {NCSS_INFORMATION.presidentName}
+                            </div>
+                          </div>
+                        </div>
+                        <a
+                          href={`tel:${NCSS_INFORMATION.presidentPhoneTel}`}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-3 py-1.5 font-mono-tabular text-xs font-bold text-red-700 hover:bg-red-100"
+                        >
+                          <Phone className="h-3 w-3" />
+                          {NCSS_INFORMATION.presidentPhone}
+                        </a>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-red-100 bg-white px-3.5 py-2.5">
+                        <div className="flex items-center gap-2.5">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600">
+                            <GraduationCap className="h-4 w-4" />
+                          </span>
+                          <div>
+                            <div className="text-[11px] font-medium text-slate-500">
+                              TIC Name
+                            </div>
+                            <div className="font-display text-sm font-bold text-slate-900">
+                              {NCSS_INFORMATION.ticName}
+                            </div>
+                          </div>
+                        </div>
+                        <a
+                          href={`tel:${NCSS_INFORMATION.ticPhoneTel}`}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-3 py-1.5 font-mono-tabular text-xs font-bold text-red-700 hover:bg-red-100"
+                        >
+                          <Phone className="h-3 w-3" />
+                          {NCSS_INFORMATION.ticPhone}
+                        </a>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-red-100 bg-white px-3.5 py-2.5">
+                        <div className="flex items-center gap-2">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-600">
+                            <Mail className="h-4 w-4" />
+                          </span>
+                          <div>
+                            <div className="text-[11px] font-medium text-slate-500">
+                              COMP Email
+                            </div>
+                            <a
+                              href={`mailto:${NCSS_INFORMATION.compEmail}`}
+                              className="font-mono-tabular text-xs font-bold text-red-700 hover:underline sm:text-sm"
+                            >
+                              {NCSS_INFORMATION.compEmail}
+                            </a>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </section>
 
               {/* Compete Reminders Section (10, 7, 3, 1 Days) */}
@@ -870,7 +1034,7 @@ export function StudentPortalView({
 
                           <button
                             type="button"
-                            onClick={() => setApplyModalPost(post)}
+                            onClick={() => openApplyModal(post)}
                             className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-4 py-2 text-xs font-bold text-white transition-colors hover:bg-red-700"
                           >
                             Apply Now
@@ -887,93 +1051,170 @@ export function StudentPortalView({
         </main>
       </div>
 
-      {/* WhatsApp Coordinator Selection Modal */}
+      {/* Apply Now Modal: In-App Competition Form Preview + WhatsApp Coordinator Option */}
       <Modal
         open={Boolean(applyModalPost)}
         onClose={() => setApplyModalPost(null)}
         title={applyModalPost ? `Apply: ${applyModalPost.title}` : 'Apply Now'}
         subtitle={
           applyModalPost
-            ? `Category: ${applyModalPost.category} · Select a coordinator to open WhatsApp with your details.`
+            ? `Category: ${applyModalPost.category}${
+                applyModalPost.registrationFormUrl
+                  ? ' · Fill the competition form right here or contact senior coordinators on WhatsApp.'
+                  : ' · Select a coordinator to open WhatsApp with your details.'
+              }`
             : undefined
+        }
+        maxWidthClass={
+          applyModalPost?.registrationFormUrl && applyMode === 'form'
+            ? 'max-w-3xl'
+            : 'max-w-lg'
         }
       >
         {applyModalPost && (
           <div className="space-y-4">
-            <div className="rounded-2xl border border-red-100 bg-red-50/50 p-3.5 text-xs text-slate-700">
-              <div className="font-bold text-red-700">
-                Student Details Attached Automatically
-              </div>
-              <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1">
-                <span>
-                  <strong>ID:</strong> {profile.studentCode}
-                </span>
-                <span>
-                  <strong>Name:</strong> {profile.name}
-                </span>
-                <span>
-                  <strong>Class:</strong> {profile.className}
-                </span>
-                <span>
-                  <strong>Phone:</strong> {profile.phone}
-                </span>
-              </div>
-              <div className="mt-1 truncate">
-                <strong>Gmail:</strong> {profile.email}
-              </div>
-            </div>
-
-            <div className="space-y-2.5">
-              <div className="text-xs font-bold text-slate-700">
-                Choose Coordinator on WhatsApp:
-              </div>
-              {COORDINATOR_CONTACTS.map((coord, idx) => (
-                <a
-                  key={coord.id}
-                  href={buildCoordinatorWhatsAppUrl(coord, applyModalPost, profile)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center justify-between gap-3 rounded-2xl border border-red-200 bg-white p-3.5 transition-colors hover:border-red-600 hover:bg-red-50/40"
+            {applyModalPost.registrationFormUrl && (
+              <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-red-50/70 p-1.5">
+                <button
+                  type="button"
+                  onClick={() => setApplyMode('form')}
+                  className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors ${
+                    applyMode === 'form'
+                      ? 'bg-red-600 text-white shadow-xs'
+                      : 'text-red-800 hover:bg-white'
+                  }`}
                 >
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-600 text-xs font-bold text-white">
-                      {idx + 1}
-                    </span>
-                    <div>
-                      <div className="font-display text-sm font-bold text-slate-900">
-                        {coord.name}
-                      </div>
-                      <div className="font-mono-tabular text-xs font-semibold text-red-700">
-                        {coord.displayPhone}
-                      </div>
-                    </div>
-                  </div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white">
-                    <MessageCircle className="h-3.5 w-3.5" />
-                    WhatsApp
-                  </span>
-                </a>
-              ))}
-            </div>
+                  <FileSpreadsheet className="h-3.5 w-3.5" />
+                  Fill Competition Form
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setApplyMode('whatsapp')}
+                  className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition-colors ${
+                    applyMode === 'whatsapp'
+                      ? 'bg-emerald-600 text-white shadow-xs'
+                      : 'text-slate-700 hover:bg-white'
+                  }`}
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  WhatsApp Coordinators
+                </button>
+              </div>
+            )}
 
-            <details className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
-              <summary className="cursor-pointer font-semibold text-slate-700">
-                Preview WhatsApp Message
-              </summary>
-              <pre className="mt-2 whitespace-pre-wrap font-sans text-[11px] leading-relaxed text-slate-700">
-                {buildCoordinatorWhatsAppMessage(applyModalPost, profile)}
-              </pre>
-            </details>
+            {applyModalPost.registrationFormUrl && applyMode === 'form' ? (
+              <div className="space-y-3">
+                {embeddedSlug ? (
+                  <div className="max-h-[70vh] overflow-y-auto rounded-2xl pr-1">
+                    <PublicFormView
+                      slug={embeddedSlug}
+                      embedded
+                      onNavigateDashboard={() => setApplyModalPost(null)}
+                      onSubmissionSuccess={onRefreshState}
+                    />
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-red-100 bg-red-50/50 px-3.5 py-2.5 text-xs">
+                      <span className="font-semibold text-slate-700">
+                        Embedded Competition Form Preview
+                      </span>
+                      <a
+                        href={applyModalPost.registrationFormUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-bold text-red-700 hover:underline"
+                      >
+                        Open in New Tab
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </div>
+                    <iframe
+                      src={applyModalPost.registrationFormUrl}
+                      title={`${applyModalPost.title} Registration Form`}
+                      className="h-[60vh] w-full rounded-2xl border border-slate-200 bg-white"
+                    />
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
+                <div className="rounded-2xl border border-red-100 bg-red-50/50 p-3.5 text-xs text-slate-700">
+                  <div className="font-bold text-red-700">
+                    Student Details Attached Automatically
+                  </div>
+                  <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1">
+                    <span>
+                      <strong>ID:</strong> {profile.studentCode}
+                    </span>
+                    <span>
+                      <strong>Name:</strong> {profile.name}
+                    </span>
+                    <span>
+                      <strong>Class:</strong> {profile.className}
+                    </span>
+                    <span>
+                      <strong>Phone:</strong> {profile.phone}
+                    </span>
+                  </div>
+                  <div className="mt-1 truncate">
+                    <strong>Gmail:</strong> {profile.email}
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  <div className="text-xs font-bold text-slate-700">
+                    Choose Coordinator on WhatsApp (Optional):
+                  </div>
+                  {COORDINATOR_CONTACTS.map((coord, idx) => (
+                    <a
+                      key={coord.id}
+                      href={buildCoordinatorWhatsAppUrl(coord, applyModalPost, profile)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-red-200 bg-white p-3.5 transition-colors hover:border-red-600 hover:bg-red-50/40"
+                    >
+                      <div className="flex items-center gap-3">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-600 text-xs font-bold text-white">
+                          {idx + 1}
+                        </span>
+                        <div>
+                          <div className="font-display text-sm font-bold text-slate-900">
+                            {coord.name}
+                          </div>
+                          <div className="font-mono-tabular text-xs font-semibold text-red-700">
+                            {coord.displayPhone}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white">
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        WhatsApp
+                      </span>
+                    </a>
+                  ))}
+                </div>
+
+                <details className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+                  <summary className="cursor-pointer font-semibold text-slate-700">
+                    Preview WhatsApp Message
+                  </summary>
+                  <pre className="mt-2 whitespace-pre-wrap font-sans text-[11px] leading-relaxed text-slate-700">
+                    {buildCoordinatorWhatsAppMessage(applyModalPost, profile)}
+                  </pre>
+                </details>
+              </>
+            )}
           </div>
         )}
       </Modal>
 
-      {/* Student QR Pass Modal */}
+      {/* Student QR Pass Modal (includes Download ID Card & NCSS Information) */}
       <Modal
         open={qrModalOpen}
         onClose={() => setQrModalOpen(false)}
-        title="Your Student QR Pass"
-        subtitle="Scan this QR code to open your NexusComp Student Dashboard directly."
+        title="Your Student QR Pass & NCSS Info"
+        subtitle="Scan this QR code to open your Student Competition Dashboard directly."
       >
         <div className="flex flex-col items-center space-y-3 text-center">
           {qrDataUrl && (
@@ -990,7 +1231,7 @@ export function StudentPortalView({
           <div className="text-xs text-slate-500">
             {profile.className} · Exam Year {profile.examYear}
           </div>
-          <div className="pt-2">
+          <div className="pt-1">
             <button
               type="button"
               disabled={downloadingCard}
@@ -1005,6 +1246,41 @@ export function StudentPortalView({
               <Download className="h-3.5 w-3.5" />
               {downloadingCard ? 'Preparing Card...' : 'Download ID Card'}
             </button>
+          </div>
+
+          <div className="mt-2 w-full rounded-2xl border border-red-100 bg-red-50/50 p-3.5 text-left text-xs">
+            <div className="font-bold text-red-700">NCSS Information</div>
+            <div className="mt-2 space-y-1 text-slate-700">
+              <div>
+                <strong>President&apos;s Name:</strong> {NCSS_INFORMATION.presidentName} (
+                <a
+                  href={`tel:${NCSS_INFORMATION.presidentPhoneTel}`}
+                  className="font-mono-tabular font-semibold text-red-700 hover:underline"
+                >
+                  {NCSS_INFORMATION.presidentPhone}
+                </a>
+                )
+              </div>
+              <div>
+                <strong>TIC Name:</strong> {NCSS_INFORMATION.ticName} (
+                <a
+                  href={`tel:${NCSS_INFORMATION.ticPhoneTel}`}
+                  className="font-mono-tabular font-semibold text-red-700 hover:underline"
+                >
+                  {NCSS_INFORMATION.ticPhone}
+                </a>
+                )
+              </div>
+              <div>
+                <strong>COMP Email:</strong>{' '}
+                <a
+                  href={`mailto:${NCSS_INFORMATION.compEmail}`}
+                  className="font-mono-tabular font-semibold text-red-700 hover:underline"
+                >
+                  {NCSS_INFORMATION.compEmail}
+                </a>
+              </div>
+            </div>
           </div>
         </div>
       </Modal>

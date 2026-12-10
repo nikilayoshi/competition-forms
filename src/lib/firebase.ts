@@ -12,6 +12,7 @@ import {
 } from 'firebase/firestore';
 import type {
   AppDatabase,
+  BrandSetting,
   CompetitionForm,
   CompetitionPost,
   FolderNode,
@@ -67,6 +68,7 @@ export async function fetchFirestoreDatabase(): Promise<AppDatabase> {
     postsSnap,
     invitesSnap,
     slidesSnap,
+    brandSnap,
   ] = await Promise.all([
     getDocs(collection(firestoreDb, 'folders')),
     getDocs(collection(firestoreDb, 'students')),
@@ -75,6 +77,7 @@ export async function fetchFirestoreDatabase(): Promise<AppDatabase> {
     getDocs(collection(firestoreDb, 'competitionPosts')),
     getDocs(collection(firestoreDb, 'idInviteLinks')),
     getDocs(collection(firestoreDb, 'homeSlides')),
+    getDocs(collection(firestoreDb, 'brandSettings')),
   ]);
 
   return {
@@ -89,6 +92,7 @@ export async function fetchFirestoreDatabase(): Promise<AppDatabase> {
     competitionPosts: postsSnap.docs.map((d) => d.data() as CompetitionPost),
     idInviteLinks: invitesSnap.docs.map((d) => d.data() as StudentIdInviteLink),
     homeSlides: slidesSnap.docs.map((d) => d.data() as HomeSlide),
+    brandSettings: brandSnap.docs.map((d) => d.data() as BrandSetting),
   };
 }
 
@@ -153,6 +157,7 @@ export function subscribeFirestoreCollections(
   listen<CompetitionPost>('competitionPosts');
   listen<StudentIdInviteLink>('idInviteLinks');
   listen<HomeSlide>('homeSlides');
+  listen<BrandSetting>('brandSettings');
 
   return () => {
     active = false;

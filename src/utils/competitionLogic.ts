@@ -1,4 +1,5 @@
 import type {
+  BrandSetting,
   CompetitionForm,
   CompetitionPost,
   CoordinatorContact,
@@ -450,6 +451,45 @@ export function sanitizeExternalUrl(rawUrl: string): string {
   return '';
 }
 
+export function sanitizeCompetitionFormLink(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('/apply/')) {
+    return trimmed;
+  }
+  return sanitizeExternalUrl(trimmed);
+}
+
+export function extractInternalFormSlug(
+  rawUrl: string,
+  forms: Pick<CompetitionForm, 'slug'>[] = []
+): string | null {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+
+  let pathname = '';
+  if (trimmed.startsWith('/')) {
+    pathname = trimmed.split(/[?#]/)[0];
+  } else {
+    try {
+      const normalized = /^https?:\/\//i.test(trimmed)
+        ? trimmed
+        : `https://${trimmed}`;
+      pathname = new URL(normalized).pathname;
+    } catch {
+      return null;
+    }
+  }
+
+  const match = pathname.match(/^\/apply\/([^/]+)\/?$/i);
+  if (!match) return null;
+  const slug = decodeURIComponent(match[1]).trim();
+  if (!slug) return null;
+  if (forms.length === 0) return slug;
+  const matched = forms.find((f) => f.slug.toLowerCase() === slug.toLowerCase());
+  return matched ? matched.slug : slug;
+}
+
 export function formatCountdownLabel(diffMs: number): string {
   if (diffMs < 0) {
     const overdueDays = Math.abs(Math.floor(diffMs / DAY_MS));
@@ -575,7 +615,17 @@ export function exportStudentDatabaseCsv(records: StudentDatabaseRecord[]): stri
     .join('\n');
 }
 
-export const HOME_SLIDE_INTERVAL_MS = 2000;
+export const HOME_SLIDE_INTERVAL_MS = 5000;
+
+export const NCSS_INFORMATION = {
+  presidentName: 'Senuda Hansira',
+  presidentPhone: '0775903489',
+  presidentPhoneTel: '0775903489',
+  ticName: 'Mrs. Thilini Thilakarathna',
+  ticPhone: '+94 76 453 0327',
+  ticPhoneTel: '+94764530327',
+  compEmail: 'ncsciencesociety.1956@gmail.com',
+};
 
 export const NALANDA_SOCIETY_INFO = {
   collegeName: 'Nalanda College, Colombo',
@@ -589,7 +639,7 @@ export const NALANDA_SOCIETY_INFO = {
   location: 'Siri Dhamma Mawatha, Colombo 10',
   addressShort: 'Colombo 10 · 01000',
   officialWebsite: 'ncsciencesociety.com',
-  email: 'info@ncsciencesociety.com',
+  email: 'ncsciencesociety.1956@gmail.com',
   overview:
     'Empowering young Nalandians in scientific inquiry, robotics, STEAM innovation, and national Olympiad & NSF School Science Research (SRPC) excellence.',
 };
@@ -633,5 +683,24 @@ export function getOrderedActiveHomeSlides(slides: HomeSlide[]): HomeSlide[] {
     return DEFAULT_HOME_SLIDES;
   }
   return [...active].sort((a, b) => a.order - b.order);
+}
+
+export const DEFAULT_BRAND_LOGO_URL = '/assets/ncss-logo.webp';
+
+export const DEFAULT_BRAND_SETTING: BrandSetting = {
+  id: 'brand',
+  logoUrl: DEFAULT_BRAND_LOGO_URL,
+  societyName: 'Nalanda College Science Society',
+  locationText: 'Siri Dhamma Mawatha, Colombo 10 · Est. 1925',
+  updatedAt: '2026-12-10T00:00:00Z',
+};
+
+export function resolveActiveBrandSetting(
+  settings?: BrandSetting[] | null
+): BrandSetting {
+  const match = (settings || []).find(
+    (s) => s && s.id === 'brand' && typeof s.logoUrl === 'string' && s.logoUrl.trim()
+  );
+  return match ?? DEFAULT_BRAND_SETTING;
 }
 
